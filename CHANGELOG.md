@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.12 — 2026-11-10
+
+- README only: the catalogue is added from its release file (https://github.com/vadimchernets/poly-a1-plugins/releases/latest/download/marketplace.json), so every install counts as a download of the release; the raw address stays as the fallback. A line asks for a star. No skill changes.
+
 ## 0.1.11 — 2026-10-14
 
 - Hooks also fire on Codex `apply_patch`: the hook matcher includes it, and the file paths are read from the patch text, so an edit made through Codex is checked the same way as one made through Claude Code.
