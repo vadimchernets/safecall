@@ -562,6 +562,90 @@ class TestNamedFiles(Base):
         self.assertNotIn("MISSING: https", out.stdout)
         self.assertNotIn("MISSING: 2.1.283", out.stdout)
 
+    def test_file_at_explicit_relative_path_is_found(self):
+        for text, shown in (("Open class/worksheet.txt.", "class/worksheet.txt"),
+                            ("Open class/lesson/worksheet.txt.", "class/lesson/worksheet.txt"),
+                            ("Open ./class/worksheet.txt.", "./class/worksheet.txt")):
+            (self.work / "class" / "lesson").mkdir(parents=True, exist_ok=True)
+            (self.work / "class" / "worksheet.txt").write_text("q", encoding="utf-8")
+            (self.work / "class" / "lesson" / "worksheet.txt").write_text("q", encoding="utf-8")
+            out = self.paths(text)
+            self.assertEqual(out.returncode, 0, out.stdout)
+            self.assertIn("exists: " + shown, out.stdout)
+            self.assertNotIn("MISSING", out.stdout)
+            self.assertNotIn("exists: worksheet.txt", out.stdout)
+
+    def test_windows_backslash_path_is_found(self):
+        (self.work / "class" / "lesson").mkdir(parents=True)
+        (self.work / "class" / "lesson" / "worksheet.txt").write_text("q", encoding="utf-8")
+        out = self.paths("Open class\\lesson\\worksheet.txt.")
+        self.assertEqual(out.returncode, 0, out.stdout)
+        self.assertIn("exists: class\\lesson\\worksheet.txt", out.stdout)
+
+    def test_windows_backslash_path_of_another_folder_is_missing(self):
+        (self.work / "class").mkdir()
+        (self.work / "teacher").mkdir()
+        (self.work / "teacher" / "answers.txt").write_text("a", encoding="utf-8")
+        out = self.paths("Open class\\answers.txt.")
+        self.assertEqual(out.returncode, 1, out.stdout)
+        self.assertIn("MISSING: class\\answers.txt", out.stdout)
+
+    def test_fenced_path_with_spaces_is_one_file(self):
+        folder = self.work / "my folder" / "sub dir"
+        folder.mkdir(parents=True)
+        (folder / "a b.txt").write_text("x", encoding="utf-8")
+        out = self.paths('Open "my folder/sub dir/a b.txt" now.')
+        self.assertEqual(out.returncode, 0, out.stdout)
+        self.assertIn("exists: my folder/sub dir/a b.txt", out.stdout)
+        self.assertIn("files named: 1", out.stdout)
+
+    def test_another_copy_does_not_satisfy_an_explicit_path(self):
+        (self.work / "class").mkdir()
+        teacher = self.work / "teacher"
+        teacher.mkdir()
+        file = teacher / "answers.txt"
+        file.write_text("answers", encoding="utf-8")
+        out = self.paths("Open class/answers.txt.")
+        self.assertEqual(out.returncode, 1, out.stdout)
+        self.assertIn("MISSING: class/answers.txt", out.stdout)
+        self.assertIn(str(file), out.stdout)
+
+    def test_invented_file_in_a_real_folder_is_still_caught(self):
+        (self.work / "class").mkdir()
+        (self.work / "class" / "worksheet.txt").write_text("q", encoding="utf-8")
+        out = self.paths("Open class/answers.txt.")
+        self.assertEqual(out.returncode, 1, out.stdout)
+        self.assertIn("MISSING: class/answers.txt", out.stdout)
+
+    def test_a_path_that_leaves_the_folder_is_still_reported_as_it_was(self):
+        """Same outcome as before the relative-path fix: ../ is looked up where it points."""
+        outside = self.tmp / "outside.txt"
+        outside.write_text("x", encoding="utf-8")
+        out = self.paths("Open ../outside.txt and ../nothing-here.txt.")
+        self.assertIn("exists: ../outside.txt", out.stdout)
+        self.assertIn("MISSING: ../nothing-here.txt", out.stdout)
+        (self.work / "class").mkdir()
+        out = self.paths("Open class/../../outside.txt.")
+        self.assertIn("exists: class/../../outside.txt", out.stdout)
+
+    def test_absolute_path_is_looked_up_as_given(self):
+        real = self.work / "real.txt"
+        real.write_text("x", encoding="utf-8")
+        out = self.paths(f"Open {real} and {self.work}/ghost.txt.")
+        self.assertIn(f"exists: {real}", out.stdout)
+        self.assertIn(f"MISSING: {self.work}/ghost.txt", out.stdout)
+        self.assertNotIn("exists: real.txt", out.stdout)
+
+    @unittest.skipIf(os.name == "nt", "symlinks need privileges on Windows")
+    def test_symlinks_are_followed_as_before_and_dangling_ones_are_missing(self):
+        (self.work / "real").mkdir()
+        (self.work / "real" / "w.txt").write_text("x", encoding="utf-8")
+        os.symlink(self.work / "real", self.work / "link")
+        os.symlink(self.work / "nowhere.txt", self.work / "dangling.txt")
+        out = self.paths("Open link/w.txt and dangling.txt.")
+        self.assertIn("exists: link/w.txt", out.stdout)
+        self.assertIn("MISSING: dangling.txt", out.stdout)
+
     def test_text_with_no_filenames_says_so(self):
         out = self.paths("Just an answer with no file name in it at all.")
         self.assertEqual(out.returncode, 0)

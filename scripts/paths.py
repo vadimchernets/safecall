@@ -31,14 +31,23 @@ EXT = (r"txt|md|pdf|docx?|xlsx?|pptx?|rtf|odt|ods|csv|tsv|json|ya?ml|xml|html?|z
        r"jpe?g|png|heic|gif|webp|mp3|m4a|wav|mov|mp4|py|js|mjs|ts|tsx|sh|log|env|ini|cfg|conf")
 
 # A path, or a bare file name. Quotes and « » are how both AIs and people fence a filename.
+# Four shapes, tried in this order at each place in the text:
+#   1. a fenced name that may hold spaces:  "my folder/a b.txt"
+#   2. an explicit path from the root or home:  /x/y.txt  ~/x.txt  ./x.txt  ../x.txt
+#   3. a relative path with folders:  class/worksheet.txt  class\worksheet.txt  (either slash)
+#   4. a bare name.ext
+_STOP = r"\s«»\"'`,;:!?()\[\]{}"
 CANDIDATE = re.compile(
-    r"""(?:[«"'`]\s*)?                      # optional opening fence
+    r"""[«"'`]\s*([^«»"'`\n]{1,200}?\.(?:%(ext)s))\s*[»"'`]    # fenced, may hold spaces
+        |
+        (?:[«"'`]\s*)?                      # optional opening fence
         (
-          (?:~|\.{1,2})?/[^\s«»"'`,;:!?()\[\]{}]+   # something with a slash
+          (?:~|\.{1,2})?/[^%(stop)s]+         # something with a slash
           |
-          [^\s«»"'`,;:!?()\[\]{}/\\]+\.(?:%s)\b     # or a bare name.ext
+          (?:[^%(stop)s/\\]+[/\\])*          # folders (either slash) before the name
+          [^%(stop)s/\\]+\.(?:%(ext)s)\b       # or a bare name.ext
         )
-    """ % EXT, re.X | re.I)
+    """ % {"ext": EXT, "stop": _STOP}, re.X | re.I)
 
 # Things that look like a file and are not one: URLs, versions, domains, money.
 NOT_A_FILE = re.compile(
@@ -48,7 +57,7 @@ NOT_A_FILE = re.compile(
 def candidates(text: str):
     seen, out = set(), []
     for m in CANDIDATE.finditer(text):
-        raw = m.group(1).rstrip(".,;:!?»\"'`)")
+        raw = (m.group(1) or m.group(2)).rstrip(".,;:!?»\"'`)")
         if not raw or NOT_A_FILE.search(raw):
             continue
         if raw in seen:
@@ -60,6 +69,8 @@ def candidates(text: str):
 
 def resolve(name: str, base: Path):
     """Where this name really is, if anywhere. Returns (exists, where)."""
+    # A Windows-style path (class\worksheet.txt) is the same path on any system.
+    name = name.replace("\\", "/")
     p = Path(os.path.expanduser(name))
     tries = [p] if p.is_absolute() else [base / p, Path.cwd() / p]
     for t in tries:

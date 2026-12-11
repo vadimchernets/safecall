@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The file checker keeps the folder in a name like `class/worksheet.txt` (or `class\worksheet.txt`) and looks for that exact path, so a delivered worksheet is no longer reported missing; a name in quotes may hold spaces. A file of the same name in another folder still does not stand in for the named path. First reported by Mark Goodbody.
+
 ## 0.1.12 — 2026-11-10
 
 - README only: the catalogue is added from its release file (https://github.com/vadimchernets/poly-a1-plugins/releases/latest/download/marketplace.json), so every install counts as a download of the release; the raw address stays as the fallback. A line asks for a star. No skill changes.
