@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.14 — 2026-12-11
 
 - The file checker keeps the folder in a name like `class/worksheet.txt` (or `class\worksheet.txt`) and looks for that exact path, so a delivered worksheet is no longer reported missing; a name in quotes may hold spaces. A file of the same name in another folder still does not stand in for the named path. First reported by Mark Goodbody.
 
