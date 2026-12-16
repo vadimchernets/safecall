@@ -25,6 +25,9 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _console import safe_streams  # noqa: E402
+
 HOME = Path.home()
 ROOT = Path(os.environ.get("SAFECALL_HOME", HOME / ".safecall"))
 # ASCII on purpose. The buyer speaks one of five languages, and a folder called `snapshots` cannot
@@ -358,6 +361,7 @@ def cmd_covered(args):
 
 
 def main(argv=None):
+    safe_streams()
     ap = argparse.ArgumentParser(description="Safecall: copy a file before it is edited, and the way back.")
     sub = ap.add_subparsers(dest="cmd", required=True)
 

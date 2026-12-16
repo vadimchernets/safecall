@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.15 — 2026-12-17
+
+- Output no longer fails on a Windows console: a character the console's code page cannot show (the arrow in the file checker's report, a letter in a file name) is printed as `?` instead of stopping the script with `UnicodeEncodeError`. Every script (file checker, copies, state note, guard, language check) does this, and the guard reads its helper's output as UTF-8 whatever the console is.
+- The file checker keeps the drive letter in a Windows path written without quotes: `C:\quiz\real.txt` is read as `C:\quiz\real.txt`, not `quiz\real.txt`; a UNC share `\\server\share\x.txt` is read whole. `word: path`, URLs, `host:port` and POSIX paths are read as before.
+- 72 tests pass, with the default console and with `PYTHONIOENCODING=cp1252`.
+
 ## 0.1.14 — 2026-12-11
 
 - The file checker keeps the folder in a name like `class/worksheet.txt` (or `class\worksheet.txt`) and looks for that exact path, so a delivered worksheet is no longer reported missing; a name in quotes may hold spaces. A file of the same name in another folder still does not stand in for the named path. First reported by Mark Goodbody.

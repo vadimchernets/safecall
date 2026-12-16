@@ -45,6 +45,9 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _console import safe_streams  # noqa: E402
+
 HERE = Path(__file__).resolve().parent
 SNAPSHOT = HERE / "snapshot.py"
 LANG_DIR = HERE.parent / "lang"
@@ -132,11 +135,15 @@ def _target(payload):
 
 
 def _run(args, timeout=15):
-    return subprocess.run([sys.executable, str(SNAPSHOT), *args],
-                          capture_output=True, text=True, timeout=timeout)
+    # The child writes UTF-8 and we read it as UTF-8, whatever the console code page is.
+    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
+    return subprocess.run([sys.executable, str(SNAPSHOT), *args], env=env,
+                          capture_output=True, text=True, encoding="utf-8", errors="replace",
+                          timeout=timeout)
 
 
 def main():
+    safe_streams()
     try:
         payload = json.load(sys.stdin)
     except (ValueError, OSError):

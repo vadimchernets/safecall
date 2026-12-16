@@ -16,6 +16,19 @@ import tempfile
 import unittest
 from pathlib import Path
 
+# A run with PYTHONIOENCODING=cp1252 imitates a Windows console: the scripts then write cp1252, so the
+# test reads their output the same way (a text=True run would otherwise decode it with the Mac's UTF-8).
+_ENC = (os.environ.get("PYTHONIOENCODING") or "").split(":")[0] or None
+
+
+def _sub_run(*args, **kwargs):
+    if _ENC and kwargs.get("text"):
+        kwargs.pop("text")
+        kwargs.setdefault("encoding", _ENC)
+        kwargs.setdefault("errors", "replace")
+    return subprocess.run(*args, **kwargs)
+
+
 HERE = Path(__file__).resolve().parent
 SCRIPTS = HERE.parent / "scripts"
 SNAP = SCRIPTS / "snapshot.py"
@@ -55,14 +68,14 @@ class Base(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def snap(self, *args):
-        return subprocess.run([sys.executable, str(SNAP), *args],
+        return _sub_run([sys.executable, str(SNAP), *args],
                               capture_output=True, text=True, env=self.env, cwd=str(self.work))
 
     def guard(self, tool, path, session="conversation-1"):
         """One PreToolUse call. `session` is the conversation, as Claude Code passes it."""
         payload = json.dumps({"tool_name": tool, "session_id": session,
                               "tool_input": {"file_path": str(path)}})
-        done = subprocess.run([sys.executable, str(GUARD)], input=payload,
+        done = _sub_run([sys.executable, str(GUARD)], input=payload,
                               capture_output=True, text=True, env=self.env, cwd=str(self.work))
         return blocked_as_two(done)
 
@@ -434,7 +447,7 @@ class TestGuard(Base):
         f.write_text("important", encoding="utf-8")
         payload = json.dumps({"tool_name": "Write", "session_id": "conversation-1",
                               "tool_input": {"file_path": str(f)}})
-        out = subprocess.run([sys.executable, str(GUARD)], input=payload,
+        out = _sub_run([sys.executable, str(GUARD)], input=payload,
                              capture_output=True, text=True, env=env, cwd=str(self.work))
         self.assertEqual(out.returncode, 0, "the guard has no right to lock the work forever")
         self.assertIn("WITH NO COPY", out.stdout, "it went through with no copy — the person is told")
@@ -447,7 +460,7 @@ class TestGuard(Base):
                 self.assertEqual(self.guard(tool, f).returncode, 0)
 
     def test_fails_open_on_unreadable_input(self):
-        out = subprocess.run([sys.executable, str(GUARD)], input="not json",
+        out = _sub_run([sys.executable, str(GUARD)], input="not json",
                              capture_output=True, text=True, env=self.env)
         self.assertEqual(out.returncode, 0, "the guard has no right to break the session")
 
@@ -455,22 +468,22 @@ class TestGuard(Base):
 class TestState(Base):
     def test_now_prints_a_real_year(self):
         from datetime import datetime
-        out = subprocess.run([sys.executable, str(STATE), "now"],
+        out = _sub_run([sys.executable, str(STATE), "now"],
                              capture_output=True, text=True, env=self.env)
         self.assertEqual(out.returncode, 0)
         self.assertIn(str(datetime.now().year), out.stdout)
 
     def test_note_round_trip(self):
-        subprocess.run([sys.executable, str(STATE), "save", "--folder", str(self.work),
+        _sub_run([sys.executable, str(STATE), "save", "--folder", str(self.work),
                         "--done", "read the contract", "--next", "write the reply"],
                        capture_output=True, text=True, env=self.env)
-        out = subprocess.run([sys.executable, str(STATE), "show", "--folder", str(self.work)],
+        out = _sub_run([sys.executable, str(STATE), "show", "--folder", str(self.work)],
                              capture_output=True, text=True, env=self.env)
         self.assertIn("read the contract", out.stdout)
         self.assertIn("write the reply", out.stdout)
 
     def test_no_note_says_first_time(self):
-        out = subprocess.run([sys.executable, str(STATE), "show", "--folder", str(self.work)],
+        out = _sub_run([sys.executable, str(STATE), "show", "--folder", str(self.work)],
                              capture_output=True, text=True, env=self.env)
         self.assertIn("first time", out.stdout)
 
@@ -489,7 +502,7 @@ class TestState(Base):
         args = [sys.executable, str(STATE), "save", "--folder", str(self.work)]
         for k, v in fields.items():
             args += [f"--{k}", v]
-        out = subprocess.run(args, capture_output=True, text=True, env=self.env)
+        out = _sub_run(args, capture_output=True, text=True, env=self.env)
         self.assertEqual(out.returncode, 0, out.stderr)
         notes = list((self.home / "notes").iterdir())
         self.assertEqual(len(notes), 1, "expected exactly one note file")
@@ -507,7 +520,7 @@ class TestState(Base):
     def test_legacy_note_is_shown_when_no_new_note_exists(self):
         self._make_legacy_note(done="read the contract", left="send it",
                                next="attach the receipt", traps="the deadline is Friday")
-        out = subprocess.run([sys.executable, str(STATE), "show", "--folder", str(self.work)],
+        out = _sub_run([sys.executable, str(STATE), "show", "--folder", str(self.work)],
                              capture_output=True, text=True, env=self.env)
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertIn("read the contract", out.stdout)
@@ -517,10 +530,10 @@ class TestState(Base):
 
     def test_new_note_is_preferred_over_a_legacy_one(self):
         self._make_legacy_note(done="old legacy work", left="old left", next="old next")
-        subprocess.run([sys.executable, str(STATE), "save", "--folder", str(self.work),
+        _sub_run([sys.executable, str(STATE), "save", "--folder", str(self.work),
                         "--done", "new current work", "--next", "new next"],
                        capture_output=True, text=True, env=self.env)
-        out = subprocess.run([sys.executable, str(STATE), "show", "--folder", str(self.work)],
+        out = _sub_run([sys.executable, str(STATE), "show", "--folder", str(self.work)],
                              capture_output=True, text=True, env=self.env)
         self.assertIn("new current work", out.stdout)
         self.assertNotIn("old legacy work", out.stdout,
@@ -531,7 +544,7 @@ class TestNamedFiles(Base):
     """A file named in an answer must actually exist. This checks the claim against the disk."""
 
     def paths(self, text, folder=None):
-        return subprocess.run(
+        return _sub_run(
             [sys.executable, str(SCRIPTS / "paths.py"), "--folder", str(folder or self.work),
              "--text", text],
             capture_output=True, text=True, env=self.env)
@@ -680,6 +693,109 @@ class TestLangFiles(unittest.TestCase):
         for key in ("meta_file_name", "meta_keys", "entry_keys", "notes_dir_name", "note_keys"):
             self.assertIn(key, legacy)
         self.assertNotIn("legacy", _load_lang("en"))
+
+
+class TestWindowsConsoleAndDrivePaths(Base):
+    """0.1.15, from a Windows 11 / Python 3.10 run: the console is cp1252 there, and a drive letter was lost."""
+
+    def run_cp1252(self, script, *args, stdin=None):
+        env = dict(self.env, PYTHONIOENCODING="cp1252")
+        env.pop("PYTHONUTF8", None)
+        return _sub_run([sys.executable, str(SCRIPTS / script), *args], input=stdin,
+                              capture_output=True, env=env, cwd=str(self.work))
+
+    def assertNoEncodingCrash(self, done):
+        err = done.stderr.decode("cp1252", "replace")
+        self.assertNotIn("UnicodeEncodeError", err, err)
+        self.assertNotIn("Traceback", err, err)
+
+    def test_paths_arrow_survives_a_cp1252_console(self):
+        (self.work / "Documents").mkdir()
+        (self.work / "Documents" / "invoice.pdf").write_text("x", encoding="utf-8")
+        done = self.run_cp1252("paths.py", "--folder", str(self.work), "--text", "Take a look at invoice.pdf")
+        self.assertNoEncodingCrash(done)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn(b"exists: invoice.pdf", done.stdout)
+
+    def test_paths_name_cp1252_cannot_show_survives(self):
+        name = "\u03b1\u03b2\u03b3.txt"          # Greek: not in cp1252
+        (self.work / name).write_text("x", encoding="utf-8")
+        done = self.run_cp1252("paths.py", "--folder", str(self.work), "--text", "Open " + name)
+        self.assertNoEncodingCrash(done)
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_snapshot_and_state_survive_a_cp1252_console(self):
+        name = "\u03b1\u03b2\u03b3.txt"
+        (self.work / name).write_text("x", encoding="utf-8")
+        for script, args in (("snapshot.py", ["save", name, "--folder", str(self.work)]),
+                             ("snapshot.py", ["list", "--folder", str(self.work)]),
+                             ("state.py", ["save", "--folder", str(self.work), "--done", "\u2192 " + name,
+                                           "--left", "-", "--next", "\u2192 " + name]),
+                             ("state.py", ["show", "--folder", str(self.work)]),
+                             ("state.py", ["now"])):
+            done = self.run_cp1252(script, *args)
+            self.assertNoEncodingCrash(done)
+            self.assertEqual(done.returncode, 0, (script, args, done.stderr))
+
+    def test_guard_survives_a_cp1252_console(self):
+        name = "\u03b1\u03b2\u03b3.txt"
+        (self.work / name).write_text("x", encoding="utf-8")
+        payload = json.dumps({"tool_name": "Edit", "session_id": "c1",
+                              "tool_input": {"file_path": str(self.work / name)}}, ensure_ascii=False)
+        done = self.run_cp1252("guard.py", stdin=payload.encode("utf-8"))
+        self.assertNoEncodingCrash(done)
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_check_language_survives_a_cp1252_console(self):
+        done = self.run_cp1252("check_language.py")
+        self.assertNoEncodingCrash(done)
+
+    def test_every_script_calls_safe_streams(self):
+        for script in sorted(SCRIPTS.glob("*.py")):
+            if script.name.startswith("_"):
+                continue
+            self.assertIn("safe_streams()", script.read_text(encoding="utf-8"), script.name)
+
+    # -- a Windows path with its drive letter -------------------------------------------------
+
+    def test_drive_letter_path_is_kept(self):
+        paths = _load_module("paths_mod", SCRIPTS / "paths.py")
+        from pathlib import PureWindowsPath
+        for text, want in (("Open C:\\quiz\\real.txt now", "C:\\quiz\\real.txt"),
+                           ("Open c:/quiz/real.txt.", "c:/quiz/real.txt"),
+                           ("see: C:\\quiz\\real.txt, then", "C:\\quiz\\real.txt"),
+                           ("path: D:\\Mark\\class\\worksheet.txt", "D:\\Mark\\class\\worksheet.txt"),
+                           ("file:C:\\quiz\\real.txt", "C:\\quiz\\real.txt"),
+                           ('"C:\\my folder\\a b.txt"', "C:\\my folder\\a b.txt")):
+            got = paths.candidates(text)
+            self.assertEqual(got, [want], text)
+            self.assertEqual(PureWindowsPath(got[0]).drive, want[:2], "the drive letter must survive")
+            self.assertTrue(PureWindowsPath(got[0]).is_absolute())
+
+    def test_drive_letter_path_is_reported_with_its_letter(self):
+        done = _sub_run([sys.executable, str(SCRIPTS / "paths.py"), "--folder", str(self.work),
+                               "--text", "Open C:\\quiz\\real.txt now"],
+                              capture_output=True, text=True, env=self.env)
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertIn("MISSING: C:\\quiz\\real.txt", done.stdout)
+
+    def test_unc_path_is_kept(self):
+        paths = _load_module("paths_mod", SCRIPTS / "paths.py")
+        from pathlib import PureWindowsPath
+        got = paths.candidates("Open \\\\server\\share\\quiz\\real.txt please")
+        self.assertEqual(got, ["\\\\server\\share\\quiz\\real.txt"])
+        self.assertEqual(PureWindowsPath(got[0]).drive, "\\\\server\\share")
+
+    def test_colon_forms_that_are_not_drive_letters_work_as_before(self):
+        paths = _load_module("paths_mod", SCRIPTS / "paths.py")
+        self.assertEqual(paths.candidates("note: class/w.txt"), ["class/w.txt"])
+        self.assertEqual(paths.candidates("word: ~/x.txt"), ["~/x.txt"])
+        self.assertEqual(paths.candidates("note:/etc/hosts.txt"), ["/etc/hosts.txt"])
+        self.assertEqual(paths.candidates("Open /x/y.txt, ~/a.md; ./b.py"), ["/x/y.txt", "~/a.md", "./b.py"])
+        self.assertEqual(paths.candidates("Open quiz\\real.txt"), ["quiz\\real.txt"])
+        got = paths.candidates("https://x.com/a.txt and host:8080/y.txt, localhost:3000")
+        self.assertFalse(any(g[1:2] == ":" for g in got), got)
+        self.assertNotIn("https:", " ".join(got))
 
 
 if __name__ == "__main__":

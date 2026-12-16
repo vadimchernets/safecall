@@ -22,6 +22,9 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _console import safe_streams  # noqa: E402
+
 ROOT = Path(os.environ.get("SAFECALL_HOME", Path.home() / ".safecall"))
 NOTES = ROOT / "notes"
 
@@ -139,6 +142,7 @@ def cmd_save(args):
 
 
 def main(argv=None):
+    safe_streams()
     ap = argparse.ArgumentParser(description="Safecall: the time, and \"where we stopped\".")
     sub = ap.add_subparsers(dest="cmd", required=True)
 

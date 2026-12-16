@@ -15,10 +15,14 @@ its text. There are no in-file exemption markers - the list above is the whole l
 
     python3 scripts/check_language.py          # prints offenders, exits 1 if any
 """
+import os
 import re
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _console import safe_streams  # noqa: E402
 
 CYRILLIC = re.compile("[\u0400-\u04ff]")
 # Self-names of the two Cyrillic-script languages (Russian, Ukrainian).
@@ -93,6 +97,7 @@ def git_files(root):
 
 
 def main():
+    safe_streams()
     root = Path(__file__).resolve().parent.parent
     found = violations(root, git_files(root))
     for line in found:

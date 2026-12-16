@@ -26,22 +26,31 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _console import safe_streams  # noqa: E402
+
 # Extensions a person of this product actually deals with, plus the ones an AI invents about them.
 EXT = (r"txt|md|pdf|docx?|xlsx?|pptx?|rtf|odt|ods|csv|tsv|json|ya?ml|xml|html?|zip|rar|7z|"
        r"jpe?g|png|heic|gif|webp|mp3|m4a|wav|mov|mp4|py|js|mjs|ts|tsx|sh|log|env|ini|cfg|conf")
 
 # A path, or a bare file name. Quotes and « » are how both AIs and people fence a filename.
-# Four shapes, tried in this order at each place in the text:
+# Shapes, tried in this order at each place in the text:
 #   1. a fenced name that may hold spaces:  "my folder/a b.txt"
-#   2. an explicit path from the root or home:  /x/y.txt  ~/x.txt  ./x.txt  ../x.txt
-#   3. a relative path with folders:  class/worksheet.txt  class\worksheet.txt  (either slash)
-#   4. a bare name.ext
+#   2. a Windows path with its drive letter or a UNC share:  C:\quiz\real.txt  \\server\share\x.txt
+#      (the colon is a stop character everywhere else, so the drive letter needs its own shape)
+#   3. an explicit path from the root or home:  /x/y.txt  ~/x.txt  ./x.txt  ../x.txt
+#   4. a relative path with folders:  class/worksheet.txt  class\worksheet.txt  (either slash)
+#   5. a bare name.ext
 _STOP = r"\s«»\"'`,;:!?()\[\]{}"
 CANDIDATE = re.compile(
     r"""[«"'`]\s*([^«»"'`\n]{1,200}?\.(?:%(ext)s))\s*[»"'`]    # fenced, may hold spaces
         |
         (?:[«"'`]\s*)?                      # optional opening fence
         (
+          (?<![\w])[A-Za-z]:[\\/][^%(stop)s]+     # drive letter:  C:\quiz\real.txt  C:/quiz/real.txt
+          |
+          \\\\[^%(stop)s/\\]+[\\/][^%(stop)s]+   # UNC share:  \\server\share\x.txt
+          |
           (?:~|\.{1,2})?/[^%(stop)s]+         # something with a slash
           |
           (?:[^%(stop)s/\\]+[/\\])*          # folders (either slash) before the name
@@ -99,6 +108,7 @@ def resolve(name: str, base: Path):
 
 
 def main(argv=None):
+    safe_streams()
     ap = argparse.ArgumentParser(description="Safecall: check named files against the disk.")
     ap.add_argument("--folder", help="the person's folder; defaults to the current one")
     ap.add_argument("--text", help="text given directly as an argument; otherwise read from standard input")
