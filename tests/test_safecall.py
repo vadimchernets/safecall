@@ -749,6 +749,25 @@ class TestWindowsConsoleAndDrivePaths(Base):
     def test_check_language_survives_a_cp1252_console(self):
         done = self.run_cp1252("check_language.py")
         self.assertNoEncodingCrash(done)
+        self.assertEqual(done.returncode, 0, done.stdout)
+
+    def test_check_language_works_without_git(self):
+        """A plugin unpacked from its release zip has no .git (and the computer may have no git): the check
+        walks the folder itself and gives the same answer."""
+        root = self.tmp / "unpacked"
+        shutil.copytree(HERE.parent, root, ignore=shutil.ignore_patterns(".git", "__pycache__"))
+        self.assertFalse((root / ".git").exists())
+        env = dict(self.env, PYTHONIOENCODING="cp1252")
+        env["PATH"] = os.devnull          # no git on the search path
+        script = str(root / "scripts" / "check_language.py")
+        done = subprocess.run([sys.executable, script], capture_output=True, env=env, cwd=str(root))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn(b"0 file(s) with Cyrillic", done.stdout)
+        # a Cyrillic file outside a language place is still found without git
+        (root / "scripts" / "stray.txt").write_text("\u043f\u0440\u0438\u0432\u0435\u0442", encoding="utf-8")
+        done = subprocess.run([sys.executable, script], capture_output=True, env=env, cwd=str(root))
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertIn(b"stray.txt", done.stdout)
 
     def test_every_script_calls_safe_streams(self):
         for script in sorted(SCRIPTS.glob("*.py")):

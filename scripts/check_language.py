@@ -90,10 +90,23 @@ def violations(root, paths):
 
 
 def git_files(root):
-    result = subprocess.run(
-        ["git", "-c", "core.quotepath=off", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-        cwd=root, capture_output=True, check=True)
-    return [p for p in result.stdout.decode("utf-8", errors="surrogateescape").split("\0") if p]
+    """The files to look at: git's list when this is a git checkout, else every file under `root`
+    (a plugin unpacked from its zip has no git, and the computer may have none)."""
+    try:
+        result = subprocess.run(
+            ["git", "-c", "core.quotepath=off", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+            cwd=root, capture_output=True, check=True)
+        listed = [p for p in result.stdout.decode("utf-8", errors="surrogateescape").split("\0") if p]
+        if listed:
+            return listed
+    except (OSError, subprocess.SubprocessError):
+        pass
+    found = []
+    for folder, dirs, names in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in (".git", "__pycache__", "node_modules")]
+        for name in names:
+            found.append(Path(folder, name).relative_to(root).as_posix())
+    return sorted(found)
 
 
 def main():

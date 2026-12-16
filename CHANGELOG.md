@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.16 — 2026-12-16
+
+- The language check (`scripts/check_language.py`) no longer needs git: in a plugin unpacked from its zip, or on a computer without git, it walks the folder itself and gives the same answer. The Windows-console test for it now passes in an unpacked release as well as in a clone.
+
 ## 0.1.15 — 2026-12-17
 
 - Output no longer fails on a Windows console: a character the console's code page cannot show (the arrow in the file checker's report, a letter in a file name) is printed as `?` instead of stopping the script with `UnicodeEncodeError`. Every script (file checker, copies, state note, guard, language check) does this, and the guard reads its helper's output as UTF-8 whatever the console is.
