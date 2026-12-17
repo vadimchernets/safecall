@@ -6,8 +6,9 @@ on:
     branches: [main]
   pull_request:
   workflow_call:
-# tests/test_step0.py (the hook launcher on a bare machine without Python) is left to a local run: it needs a computer
-# with no Python on its path, which a hosted runner is not.
+# tests/test_step0.py (the hook launcher on a machine without Python) is not run here: a hosted runner always has Python.
+# It runs on a Mac or Linux by hand before a release: `python3 -m unittest tests.test_step0` (16 tests, both consoles;
+# last run on a Mac 16 Dec 2026 for 0.1.16: OK).
 jobs:
   test:
     strategy:

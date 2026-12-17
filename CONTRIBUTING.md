@@ -14,3 +14,5 @@ documents that matters to them. Every change is judged by what it does for them.
 - **Break your own guard before you trust it.** Add a check, then deliberately break the thing it
   watches and confirm it goes red; put it back and confirm it goes green. A check that cannot fail
   is decoration.
+
+Before a release, also run `python3 -m unittest tests.test_step0` on a Mac or Linux: the hook-launcher tests need a machine that can start `/bin/sh` and are not part of the hosted CI run (see `.github/workflows/tests.yml`).
