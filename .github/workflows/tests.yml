@@ -1,0 +1,26 @@
+# The tests run on every push and pull request, and before every release: a normal console and a legacy
+# Windows code page (PYTHONIOENCODING=cp1252), on Linux and on a real Windows runner.
+name: tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tests, default console
+        run: python -m unittest discover -s tests
+      - name: Tests, cp1252 console
+        env:
+          PYTHONIOENCODING: cp1252
+        run: python -m unittest discover -s tests

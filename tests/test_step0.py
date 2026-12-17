@@ -19,6 +19,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GUARD = os.path.join(ROOT, "hooks", "python.sh")
 PLUGIN = json.load(open(os.path.join(ROOT, ".claude-plugin", "plugin.json")))["name"]
 HOOKS = os.path.join(ROOT, "hooks", "hooks.json")
+needs_sh = unittest.skipUnless(os.path.exists("/bin/sh"), "these tests run the POSIX launcher with /bin/sh (not on a bare Windows runner)")
 has_hooks = unittest.skipUnless(os.path.exists(HOOKS), "this plugin has no hooks, only the launcher for its skills")
 SKILLS = sorted(glob.glob(os.path.join(ROOT, "skills", "*", "SKILL.md")))
 SH = 'sh "${CLAUDE_PLUGIN_ROOT}/hooks/python.sh" %s say ' % PLUGIN
@@ -64,6 +65,8 @@ class StepZero(unittest.TestCase):
                     % (self.ran, exit_code, os.path.realpath(subprocess.check_output(
                         ["/bin/sh", "-c", "command -v python3"], text=True).strip())))
 
+    @needs_sh
+
     def test_mac_without_command_line_tools_never_starts_the_apple_stub(self):
         stub = self.fake_python("python3")
         tool(self.bin, "xcode-select", "exit 2")
@@ -76,6 +79,8 @@ class StepZero(unittest.TestCase):
                 self.assertIn("xcode-select --install", out)
                 self.assertEqual(len(out.strip().splitlines()), 1)
 
+    @needs_sh
+
     def test_mac_with_command_line_tools_runs_the_hook(self):
         stub = self.fake_python("python3")
         dev = os.path.join(self.tmp, "CommandLineTools")
@@ -85,17 +90,23 @@ class StepZero(unittest.TestCase):
         code, out, err = self.run_guard("say", {"STEP0_OS": "Darwin", "STEP0_APPLE_STUB": stub})
         self.assertEqual((code, out.strip()), (0, "hook ran"), err)
 
+    @needs_sh
+
     def test_mac_with_another_python_first_needs_no_command_line_tools(self):
         self.fake_python("python3")          # not the stub path, e.g. Homebrew or python.org
         tool(self.bin, "xcode-select", "exit 2")
         code, out, err = self.run_guard("say", {"STEP0_OS": "Darwin", "STEP0_APPLE_STUB": "/usr/bin/python3"})
         self.assertEqual((code, out.strip()), (0, "hook ran"), err)
 
+    @needs_sh
+
     def test_windows_store_stub_is_skipped_and_python_is_found(self):
         self.fake_python("python3", works=False)   # the Microsoft Store alias
         self.fake_python("python")                 # python.org's name on Windows
         code, out, err = self.run_guard("say", {"STEP0_OS": "MINGW64_NT-10.0"})
         self.assertEqual((code, out.strip()), (0, "hook ran"), err)
+
+    @needs_sh
 
     def test_no_python_at_all_is_one_line_and_exit_zero(self):
         self.fake_python("python3", works=False)
@@ -127,6 +138,7 @@ class StepZero(unittest.TestCase):
 
 
     @has_hooks
+    @needs_sh
     def test_each_command_runs_in_sh_to_the_end_of_its_first_line_only(self):
         """sh must never read the PowerShell line: `exec` hands the process to python.sh, and its exit code is the
         hook's (a guard says 2 to block)."""
@@ -187,6 +199,8 @@ class StepZero(unittest.TestCase):
                            env=dict(os.environ, CLAUDE_PLUGIN_ROOT=fake_root))
         self.assertEqual((p.returncode, p.stdout, p.stderr), (5, "", ""))
 
+    @needs_sh
+
     def test_windows_git_bash_tries_python_then_py_then_python3(self):
         self.fake_python("python3")
         tool(self.bin, "python", 'echo python >> "%s"\n[ "$1" = -c ] && exit 0\necho "ran by python"' % self.ran)
@@ -201,6 +215,8 @@ class StepZero(unittest.TestCase):
             tool(os.path.join(local, "Programs", "Python", version), "python.exe",
                  'echo %s >> "%s"\n[ "$1" = -c ] && exit %d\necho "ran by %s"' % (version, self.ran, 0 if works else 1, version))
         return local
+
+    @needs_sh
 
     def test_windows_git_bash_finds_a_python_installed_after_claude_code_started(self):
         self.fake_python("python", works=False)    # the Store stub is all the old PATH has
@@ -220,6 +236,8 @@ class StepZero(unittest.TestCase):
                            capture_output=True, text=True, timeout=60,
                            env={"PATH": self.bin + os.pathsep + "/bin", "HOME": self.tmp, "LOCALAPPDATA": self.just_installed()})
         self.assertEqual(p.stdout.strip(), "ran by Python312", p.stderr)
+
+    @needs_sh
 
     def test_a_skill_passes_the_script_relative_to_the_plugin_root(self):
         root = os.path.join(self.tmp, "plugin root")
