@@ -6,6 +6,8 @@ on:
     branches: [main]
   pull_request:
   workflow_call:
+# tests/test_step0.py (the hook launcher on a bare machine without Python) is left to a local run: it needs a computer
+# with no Python on its path, which a hosted runner is not.
 jobs:
   test:
     strategy:
@@ -19,8 +21,8 @@ jobs:
         with:
           python-version: "3.12"
       - name: Tests, default console
-        run: python -m unittest discover -s tests
+        run: python -m unittest tests.test_safecall tests.test_check_language tests.test_no_disclaimers
       - name: Tests, cp1252 console
         env:
           PYTHONIOENCODING: cp1252
-        run: python -m unittest discover -s tests
+        run: python -m unittest tests.test_safecall tests.test_check_language tests.test_no_disclaimers

@@ -621,7 +621,7 @@ class TestNamedFiles(Base):
         out = self.paths("Open class/answers.txt.")
         self.assertEqual(out.returncode, 1, out.stdout)
         self.assertIn("MISSING: class/answers.txt", out.stdout)
-        self.assertIn(str(file), out.stdout)
+        self.assertIn(str(file.resolve()), out.stdout)   # the checker prints the resolved path (a Windows temp folder has a short and a long name)
 
     def test_invented_file_in_a_real_folder_is_still_caught(self):
         (self.work / "class").mkdir()
