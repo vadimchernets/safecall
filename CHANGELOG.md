@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.17 — 2026-12-25
+
+- README only: the catalogue is added from its raw address (https://raw.githubusercontent.com/vadimchernets/poly-a1-plugins/main/.claude-plugin/marketplace.json); the releases/latest/download address answers 403 in Claude Code 2.1.358. No skill changes.
+
 ## 0.1.16 — 2026-12-16
 
 - The language check (`scripts/check_language.py`) no longer needs git: in a plugin unpacked from its zip, or on a computer without git, it walks the folder itself and gives the same answer. The Windows-console test for it now passes in an unpacked release as well as in a clone.
