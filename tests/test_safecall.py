@@ -572,8 +572,23 @@ class TestNamedFiles(Base):
 
     def test_urls_and_versions_are_not_files(self):
         out = self.paths("Open https://polyhelper.ai/en.zip, version 2.1.283, those are not files.")
-        self.assertNotIn("MISSING: https", out.stdout)
-        self.assertNotIn("MISSING: 2.1.283", out.stdout)
+        self.assertEqual(out.returncode, 0, out.stdout)
+        self.assertIn("No file was named", out.stdout)
+
+    def test_a_bare_url_gives_no_file_candidates(self):
+        """Checked on the candidates themselves: nothing from an address reaches the disk lookup."""
+        spec = importlib.util.spec_from_file_location("safecall_paths", SCRIPTS / "paths.py")
+        paths = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(paths)
+        for text in ("https://polyhelper.ai/en.zip",
+                     "<https://polyhelper.ai/en.zip>",
+                     "[the kit](https://polyhelper.ai/en.zip)",
+                     '"https://polyhelper.ai/my file.pdf"',
+                     "HTTP://POLYHELPER.AI/EN.ZIP.",
+                     "https://polyhelper.ai:8080/(v2)/get?f=report.pdf"):
+            self.assertEqual(paths.candidates(text), [], text)
+        self.assertEqual(paths.candidates("See https://polyhelper.ai/en.zip and class/worksheet.txt."),
+                         ["class/worksheet.txt"])
 
     def test_file_at_explicit_relative_path_is_found(self):
         for text, shown in (("Open class/worksheet.txt.", "class/worksheet.txt"),

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.18 — 2026-12-27
+
+- The file checker takes web addresses (`http`, `https`, `ftp`) out of the text before it looks for names. `https://polyhelper.ai/en.zip` on its own now gives no file candidates; before, `//polyhelper.ai/en.zip` was looked up on the disk and reported missing. The test now checks exactly that. Reported by Mark Goodbody.
+
 ## 0.1.17 — 2026-12-25
 
 - README only: the catalogue is added from its raw address (https://raw.githubusercontent.com/vadimchernets/poly-a1-plugins/main/.claude-plugin/marketplace.json); the releases/latest/download address answers 403 in Claude Code 2.1.358. No skill changes.

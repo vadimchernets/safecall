@@ -58,6 +58,15 @@ CANDIDATE = re.compile(
         )
     """ % {"ext": EXT, "stop": _STOP}, re.X | re.I)
 
+# A web address is taken out of the text before the search. ":" stops a name, so without this the
+# rest of "https://host/en.zip" was read as the path //host/en.zip and looked up on the disk.
+# The first shape is an address in quotes, which may hold spaces. file:// stays: it is a local file.
+URL = re.compile(
+    r"""(?<=[«"'`])\s*(?:https?|ftp)://[^«»"'`\n]*?\.(?:%(ext)s)(?=\s*[»"'`])
+        |
+        (?:https?|ftp)://[^\s<>«»"'`。、，）】]*
+    """ % {"ext": EXT}, re.X | re.I)
+
 # Things that look like a file and are not one: URLs, versions, domains, money.
 NOT_A_FILE = re.compile(
     r"^(?:https?:|mailto:|www\.)|^\d+\.\d+$|^v?\d+(?:\.\d+){1,}$", re.I)
@@ -65,7 +74,7 @@ NOT_A_FILE = re.compile(
 
 def candidates(text: str):
     seen, out = set(), []
-    for m in CANDIDATE.finditer(text):
+    for m in CANDIDATE.finditer(URL.sub(" ", text)):
         raw = (m.group(1) or m.group(2)).rstrip(".,;:!?»\"'`)")
         if not raw or NOT_A_FILE.search(raw):
             continue
