@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.19 — 2026-12-31
+
+- Clean-up only: archive metadata and an old archive note are gone. No skill changes.
+
 ## 0.1.18 — 2026-12-27
 
 - The file checker takes web addresses (`http`, `https`, `ftp`) out of the text before it looks for names. `https://polyhelper.ai/en.zip` on its own now gives no file candidates; before, `//polyhelper.ai/en.zip` was looked up on the disk and reported missing. The test now checks exactly that. Reported by Mark Goodbody.
